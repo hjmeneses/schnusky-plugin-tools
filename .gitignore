@@ -1,0 +1,9 @@
+# binarios y compilados: se generan localmente (ver README)
+/bin/
+/glslang/
+/src/
+**/build/
+*.exp
+*.lib
+*.exe
+*.dll
