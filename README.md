@@ -69,7 +69,7 @@ exec pwsh -NoProfile -File C:/ruta/a/plugin-gates.ps1 "$(git rev-parse --show-to
   - versión `X.Y.Z`, tags dentro de la historia de HEAD y, si HEAD tiene tag, igual a la versión;
   - las imágenes del README están en git;
   - aviso si `.deps` se configuró desde otra carpeta.
-- **Nivel 2, shaders:** cada `.shader`/`.effect` del repo compila en D3D y OpenGL, sin casts estilo C, nombres reservados de GLSL (`sample`, `input`, `output`…), `Sample()` dentro de bucles ni `.effect` sin `technique`.
+- **Nivel 2, shaders:** cada `.shader`/`.effect` del repo compila en D3D y OpenGL, sin casts estilo C, nombres reservados de GLSL (`sample`, `input`, `output`…), `Sample()` en bucles de límite variable (con límites fijos el compilador los desenrolla) ni `.effect` sin `technique`.
 - **Nivel 3, reglas del repo**, en `.gates.json`:
 
 ```json
@@ -183,7 +183,7 @@ exec pwsh -NoProfile -File C:/path/to/plugin-gates.ps1 "$(git rev-parse --show-t
   - an `X.Y.Z` version, tags inside HEAD's history and, if HEAD is tagged, matching the version;
   - README images tracked in git;
   - a warning if `.deps` was configured from another folder.
-- **Level 2, shaders:** every `.shader`/`.effect` in the repo compiles for D3D and OpenGL, with no C-style casts, reserved GLSL names (`sample`, `input`, `output`…), `Sample()` inside loops or `.effect` without a `technique`.
+- **Level 2, shaders:** every `.shader`/`.effect` in the repo compiles for D3D and OpenGL, with no C-style casts, reserved GLSL names (`sample`, `input`, `output`…), `Sample()` in loops with a variable bound (fixed bounds get unrolled) or `.effect` without a `technique`.
 - **Level 3, repo rules**, in `.gates.json`:
 
 ```json

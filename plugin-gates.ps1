@@ -168,10 +168,16 @@ else {
 			$code = ($lines[$i] -split '//')[0]
 			if ($code -match '\((float|int|uint|bool|half)[234]?\)\s*[\w(]') { $probs += "línea $($i + 1): cast estilo C; usa float(x)" }
 			if ($code -match '\b(float[234]?|int[234]?|bool|half[234]?)\s+(sample|input|output|half|filter|texture|line)\b') { $probs += "línea $($i + 1): nombre reservado '$($Matches[2])'" }
-			if ($code -match '\b(for|while)\s*\(') { $loopDepth += $depth + 1 }
-			if ($loopDepth.Count -and $code -match '\.Sample\s*\(') { $probs += "línea $($i + 1): Sample() dentro de un bucle; usa SampleLevel(..., 0.0)" }
+			# Sample() solo es problema en bucles que el compilador no puede desenrollar: límite
+			# que depende de una variable o uniform, o while. Con límites fijos (números o
+			# constantes en MAYÚSCULAS de #define) se desenrolla y las derivadas son válidas.
+			if ($code -match '\b(for|while)\s*\(') {
+				$fixed = $code -cmatch '\bfor\s*\(\s*(int|uint)?\s*\w+\s*=\s*-?(\d+|[A-Z_][A-Z0-9_]*)\s*;\s*\w+\s*[<>]=?\s*-?(\d+|[A-Z_][A-Z0-9_]*)\s*;'
+				$loopDepth += [pscustomobject]@{ Depth = $depth + 1; Dynamic = -not $fixed }
+			}
+			if (($loopDepth | Where-Object Dynamic) -and $code -match '\.Sample\s*\(') { $probs += "línea $($i + 1): Sample() en un bucle de límite variable; usa SampleLevel(..., 0.0) o un límite fijo" }
 			$depth += ([regex]::Matches($code, '\{')).Count - ([regex]::Matches($code, '\}')).Count
-			while ($loopDepth.Count -and $depth -lt $loopDepth[-1] -and $code -match '\}') { $loopDepth = @($loopDepth | Select-Object -SkipLast 1) }
+			while ($loopDepth.Count -and $depth -lt $loopDepth[-1].Depth -and $code -match '\}') { $loopDepth = @($loopDepth | Select-Object -SkipLast 1) }
 		}
 		if ($s -like '*.effect' -and -not ($lines -match '^\s*technique\b')) { $probs += 'sin technique: no hay shaders que compilar, la revisión pasaría en blanco' }
 		if ($probs) { Write-Gate FALLA "Reglas $s" ($probs -join '; ') }
