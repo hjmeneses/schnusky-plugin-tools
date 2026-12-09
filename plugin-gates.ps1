@@ -14,8 +14,9 @@
     - Las imágenes que usa el README están en git (.gitignore de la plantilla).
     - Aviso: cachés de .deps que apuntan a otra carpeta.
   Nivel 2, shaders: cada .effect y .shader compila en Direct3D y OpenGL
-    (check-shader.ps1), y no tiene casts estilo C, nombres reservados ni Sample()
-    dentro de un bucle.
+    (check-shader.ps1), y no tiene casts estilo C ni nombres reservados. Sample() en un
+    bucle de vueltas por píxel lo rechaza el compilador de D3D (X3570/X3511); el gate
+    explica la salida.
   Nivel 3, reglas propias del repo en .gates.json:
     { "forbid": [ { "pattern": "regex", "paths": ["src"], "why": "motivo" } ] }
     Las coincidencias dentro de un comentario // no cuentan.
@@ -158,26 +159,22 @@ else {
 		$out = & pwsh -NoProfile -File $checker $full $(if ($s -like '*.effect') { '-Raw' }) 2>&1 | Out-String
 		$ok = $LASTEXITCODE -eq 0
 		if ($ok) { Write-Gate OK "Compila $s" 'D3D y OpenGL' }
-		else { Write-Gate FALLA "Compila $s" (($out -split "`r?`n" | Where-Object { $_ -match 'D3D|GL|error|línea|line' } | Select-Object -First 4) -join ' | ') }
+		else {
+			Write-Gate FALLA "Compila $s" (($out -split "`r?`n" | Where-Object { $_ -match 'D3D|GL|error|línea|line' } | Select-Object -First 4) -join ' | ')
+			# Sample() en un bucle cuyas vueltas cambian por píxel: las derivadas implícitas no
+			# valen ahí. fxc lo detecta; glslang no (en Mac/Mesa daría basura sin avisar).
+			if ($out -match 'X3570|X3511|X4014') {
+				Write-Gate '--' "Pista $s" 'Sample() en un bucle de vueltas por píxel: sin mipmaps usa SampleLevel(..., 0.0); con mipmaps o anisotrópico, SampleGrad(s, uv, gx, gy) con gx = ddx(uv) y gy = ddy(uv) calculados antes del bucle'
+			}
+		}
 
 		# reglas que la compilación no siempre ve
 		$lines = [IO.File]::ReadAllLines($full)
 		$probs = @()
-		$depth = 0; $loopDepth = @()
 		for ($i = 0; $i -lt $lines.Count; $i++) {
 			$code = ($lines[$i] -split '//')[0]
 			if ($code -match '\((float|int|uint|bool|half)[234]?\)\s*[\w(]') { $probs += "línea $($i + 1): cast estilo C; usa float(x)" }
 			if ($code -match '\b(float[234]?|int[234]?|bool|half[234]?)\s+(sample|input|output|half|filter|texture|line)\b') { $probs += "línea $($i + 1): nombre reservado '$($Matches[2])'" }
-			# Sample() solo es problema en bucles que el compilador no puede desenrollar: límite
-			# que depende de una variable o uniform, o while. Con límites fijos (números o
-			# constantes en MAYÚSCULAS de #define) se desenrolla y las derivadas son válidas.
-			if ($code -match '\b(for|while)\s*\(') {
-				$fixed = $code -cmatch '\bfor\s*\(\s*(int|uint)?\s*\w+\s*=\s*-?(\d+|[A-Z_][A-Z0-9_]*)\s*;\s*\w+\s*[<>]=?\s*-?(\d+|[A-Z_][A-Z0-9_]*)\s*;'
-				$loopDepth += [pscustomobject]@{ Depth = $depth + 1; Dynamic = -not $fixed }
-			}
-			if (($loopDepth | Where-Object Dynamic) -and $code -match '\.Sample\s*\(') { $probs += "línea $($i + 1): Sample() en un bucle de límite variable; usa SampleLevel(..., 0.0) o un límite fijo" }
-			$depth += ([regex]::Matches($code, '\{')).Count - ([regex]::Matches($code, '\}')).Count
-			while ($loopDepth.Count -and $depth -lt $loopDepth[-1].Depth -and $code -match '\}') { $loopDepth = @($loopDepth | Select-Object -SkipLast 1) }
 		}
 		if ($s -like '*.effect' -and -not ($lines -match '^\s*technique\b')) { $probs += 'sin technique: no hay shaders que compilar, la revisión pasaría en blanco' }
 		if ($probs) { Write-Gate FALLA "Reglas $s" ($probs -join '; ') }
