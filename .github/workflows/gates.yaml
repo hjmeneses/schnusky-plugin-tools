@@ -1,0 +1,44 @@
+# Gates de plugins de OBS en el CI: lo mismo que plugin-gates.ps1 corre como hook pre-push.
+# Úsalo desde el repo del plugin (push.yaml y pr-pull.yaml):
+#
+#   gates:
+#     name: Gates 🚦
+#     uses: hjmeneses/schnusky-plugin-tools/.github/workflows/gates.yaml@main
+#
+# Corre en Windows porque la revisión de shaders compila con el compilador de Direct3D además de
+# glslang. El verificador (obs-shadercheck y glslang) se baja del release shadercheck-1.
+name: Plugin gates
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  gates:
+    name: Gates 🚦
+    runs-on: windows-2022
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v4
+        with:
+          path: plugin
+          # historia y etiquetas completas: el gate revisa que las etiquetas estén en la historia
+          fetch-depth: 0
+
+      - name: Checkout tools
+        uses: actions/checkout@v4
+        with:
+          repository: hjmeneses/schnusky-plugin-tools
+          ref: main
+          path: tools
+
+      - name: Download shader checker
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download shadercheck-1 -R hjmeneses/schnusky-plugin-tools -p 'shadercheck-win-x64.zip' -D "$env:RUNNER_TEMP"
+          Expand-Archive "$env:RUNNER_TEMP/shadercheck-win-x64.zip" -DestinationPath tools -Force
+
+      - name: Run gates 🚦
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/plugin-gates.ps1 plugin

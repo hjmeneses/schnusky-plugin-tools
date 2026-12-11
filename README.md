@@ -83,6 +83,17 @@ exec pwsh -NoProfile -File C:/ruta/a/plugin-gates.ps1 "$(git rev-parse --show-to
 
 `forbid` falla si la expresión aparece fuera de un comentario `//`. `smoke` es opcional: fija qué revisa la prueba de humo (si no, se saca del código).
 
+### En el CI de GitHub
+
+`.github/workflows/gates.yaml` corre `plugin-gates.ps1` en GitHub Actions, también en los pull requests, sin depender de esta máquina. Se agrega como un job en `push.yaml` y `pr-pull.yaml` del plugin:
+
+```yaml
+  gates:
+    name: Gates 🚦
+    uses: hjmeneses/schnusky-plugin-tools/.github/workflows/gates.yaml@main
+```
+
+Corre en Windows (el compilador de Direct3D viene con el sistema) y baja el verificador de shaders del release `shadercheck-1`: `obs-shadercheck.exe` con el libobs 31 y las DLL de FFmpeg con que se compiló, más glslang 16. Son binarios de proyectos libres; el `NOTICE.txt` del paquete dice de dónde sale el código de cada uno. La prueba de humo en Linux (`plugin-smoke-wsl.ps1`) sigue siendo local.
 ### `plugin-smoke-wsl.ps1`: prueba de humo en Linux
 
 ```powershell
@@ -197,6 +208,17 @@ exec pwsh -NoProfile -File C:/path/to/plugin-gates.ps1 "$(git rev-parse --show-t
 
 `forbid` fails if the expression appears outside a `//` comment. `smoke` is optional: it pins what the smoke test checks (otherwise it is read from the code).
 
+### In GitHub CI
+
+`.github/workflows/gates.yaml` runs `plugin-gates.ps1` on GitHub Actions, pull requests included, without depending on this machine. Add it as a job in the plugin's `push.yaml` and `pr-pull.yaml`:
+
+```yaml
+  gates:
+    name: Gates 🚦
+    uses: hjmeneses/schnusky-plugin-tools/.github/workflows/gates.yaml@main
+```
+
+It runs on Windows (the Direct3D compiler ships with the OS) and downloads the shader checker from the `shadercheck-1` release: `obs-shadercheck.exe` with the libobs 31 and FFmpeg DLLs it was built against, plus glslang 16. They are binaries of free projects; the package's `NOTICE.txt` says where each one's source comes from. The Linux smoke test (`plugin-smoke-wsl.ps1`) is still local.
 ### `plugin-smoke-wsl.ps1`: Linux smoke test
 
 ```powershell
