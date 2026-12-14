@@ -38,6 +38,8 @@ check-shader.ps1 -Dump C:\tmp\out x.shader    # guarda el HLSL/GLSL que genera O
 
 Cada error dice la línea de tu archivo; código de salida 0 = todo compila. glslang es tan estricto como macOS y Mesa, así que es el que decide: el driver de NVIDIA acepta GLSL que esos rechazan.
 
+![check-shader.ps1 sobre dos shaders: grayscale.shader compila en D3D y GL; split.shader usa vec4, que GL acepta pero Direct3D rechaza con el error X3004 en la línea 10, y el código de salida es 1](images/check-shader.png)
+
 ### `check-obs.ps1`: contra el libobs instalado
 
 `dummyobs` arranca el libobs del OBS instalado con su módulo gráfico real, sin interfaz y sin tocar su configuración. Carga los `.shader` con el obs-shaderfilter instalado y los `.effect` con `gs_effect_create_from_file`.
@@ -162,6 +164,8 @@ check-shader.ps1 -Dump C:\tmp\out x.shader    # save the HLSL/GLSL OBS generates
 3. Direct3D: libobs-d3d11's token replacements and `D3DCompile` (`vs_4_0`/`ps_4_0`). OpenGL: libobs-opengl's HLSL→GLSL converter (`gl-shaderparser.c`), then [glslang](https://github.com/KhronosGroup/glslang).
 
 Every error points at the line in your file; exit code 0 means everything compiles. glslang is as strict as macOS and Mesa, so it has the final say: NVIDIA's driver accepts GLSL those reject.
+
+![check-shader.ps1 on two shaders: grayscale.shader compiles for D3D and GL; split.shader uses vec4, which GL accepts but Direct3D rejects with error X3004 on line 10, and the exit code is 1](images/check-shader.png)
 
 ### `check-obs.ps1`: against the installed libobs
 
