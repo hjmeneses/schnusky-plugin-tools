@@ -14,10 +14,12 @@ gate() { printf '%-6s %s\n' "$1" "$2"; [ "$1" = FALLA ] && fails=$((fails + 1));
 
 # 1. instalar el paquete y enlazarlo al OBS de /usr/local (ver /root/link.sh)
 export DEBIAN_FRONTEND=noninteractive
-mkdir -p /usr/local/lib/x86_64-linux-gnu/obs-plugins /usr/local/share/obs/obs-plugins
+# desde OBS 33 los plugins van en obs-modules/plugins; obs-plugins es la carpeta "legado"
+LIB=lib/x86_64-linux-gnu; SHARE=share/obs
+mkdir -p /usr/local/{$LIB,$SHARE}/{obs-modules/plugins,obs-plugins}
+rm -rf /usr/local/{$LIB,$SHARE}/{obs-modules/plugins,obs-plugins}/"$NAME" /usr/local/$LIB/{obs-modules/plugins,obs-plugins}/"$NAME.so"
 if [[ "$DEB" == *.tar.xz ]]; then
 	# el CI de algunos forks empaqueta un .tar.xz con la estructura de /usr: va directo a /usr/local
-	rm -rf "/usr/local/lib/x86_64-linux-gnu/obs-plugins/$NAME.so" "/usr/local/share/obs/obs-plugins/$NAME"
 	if tar -xJf "$DEB" -C /usr/local >/tmp/smoke-apt.txt 2>&1; then gate OK "instalar $(basename "$DEB")"
 	else gate FALLA "instalar $(basename "$DEB"): $(tail -1 /tmp/smoke-apt.txt)"; exit 1; fi
 else
@@ -27,9 +29,16 @@ else
 	else
 		gate FALLA "instalar $(basename "$DEB"): $(tail -1 /tmp/smoke-apt.txt)"; exit 1
 	fi
-	ln -sfn /usr/lib/x86_64-linux-gnu/obs-plugins/$NAME.so /usr/local/lib/x86_64-linux-gnu/obs-plugins/$NAME.so
-	ln -sfn /usr/share/obs/obs-plugins/$NAME /usr/local/share/obs/obs-plugins/$NAME
+	for d in obs-modules/plugins obs-plugins; do
+		[ -e "/usr/$LIB/$d/$NAME.so" ] || continue
+		ln -sfn "/usr/$LIB/$d/$NAME.so" "/usr/local/$LIB/$d/$NAME.so"
+		ln -sfn "/usr/$SHARE/$d/$NAME" "/usr/local/$SHARE/$d/$NAME"
+		# librerías que el plugin trae junto a él (ONNX Runtime de schnusky-depth-engine)
+		[ -d "/usr/$LIB/$d/$NAME" ] && ln -sfn "/usr/$LIB/$d/$NAME" "/usr/local/$LIB/$d/$NAME"
+	done
 fi
+if [ -e "/usr/local/$LIB/obs-modules/plugins/$NAME.so" ]; then gate OK "carpeta de OBS 33 (obs-modules/plugins)"
+else gate AVISO "instalado en obs-plugins: OBS 33 lo marca como legado"; fi
 
 # 2. OBS limpio: copia de la configuración de obs-test, websocket sin contraseña en 4477
 pkill -TERM -x obs; for i in $(seq 1 20); do pgrep -x obs >/dev/null || break; sleep 0.5; done; pkill -KILL -x obs 2>/dev/null
